@@ -52,7 +52,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(56), dp(24), dp(24))
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF0F6B3E.toInt(), 0xFF082E1C.toInt()))
-            addView(text(16f, alpha = 0.8f).apply { text = "Зарядка у VILNIUS TECH" })
+            addView(text(16f, alpha = 0.8f).apply { text = "ChargeSpot · VILNIUS TECH" })
             addView(title)
             addView(plugs)
             addView(time)

@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "EvWidget"
+rootProject.name = "ChargeSpot"
 include(":app")

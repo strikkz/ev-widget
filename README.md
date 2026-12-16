@@ -1,4 +1,4 @@
-# Zaryadka — EV charger widget (VILNIUS TECH)
+# ChargeSpot — EV charger widget (VILNIUS TECH)
 
 An Android app with a home screen widget that shows whether the Eldrive EV charging station by the VILNIUS TECH central building (Saulėtekio al. 15, plugs A and B) is free right now.
 

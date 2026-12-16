@@ -28,18 +28,18 @@ jobs:
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
       - name: Name the file
-        run: cp app/build/outputs/apk/release/app-release.apk "Zaryadka-1.${{ github.run_number }}.apk"
+        run: cp app/build/outputs/apk/release/app-release.apk "ChargeSpot-1.${{ github.run_number }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Zaryadka-apk
-          path: Zaryadka-*.apk
+          name: ChargeSpot-apk
+          path: ChargeSpot-*.apk
 
       - name: Publish on the Releases page
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.${{ github.run_number }}
-          name: Zaryadka 1.${{ github.run_number }}
-          files: Zaryadka-*.apk
+          name: ChargeSpot 1.${{ github.run_number }}
+          files: ChargeSpot-*.apk
           body_path: release_notes.md
           make_latest: true
