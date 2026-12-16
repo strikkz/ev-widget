@@ -1,1 +1,1 @@
-- 2x1 widget: large plugs A and B and the update time, like the 1x1 widget.
+- 2x1 widget: plugs and time are centred in the pill, and the update time shows again.
