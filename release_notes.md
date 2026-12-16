@@ -1,1 +1,1 @@
-- 2x1 widget: smaller plug circles and time, so everything fits narrow 2x1 cells without being cut.
+- 2x1 widget: the update time has a fixed width and shrinks to fit, so it is never cut, whatever the digits or the system font size.

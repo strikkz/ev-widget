@@ -15,14 +15,14 @@
         android:background="@drawable/glass_pill"
         android:gravity="center"
         android:orientation="horizontal"
-        android:paddingStart="8dp"
-        android:paddingEnd="8dp">
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp">
 
         <TextView
             android:id="@+id/plugA"
             style="@style/WText"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:background="@drawable/plug_off"
             android:fontFamily="sans-serif-black"
             android:gravity="center"
@@ -33,9 +33,9 @@
         <TextView
             android:id="@+id/plugB"
             style="@style/WText"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:layout_marginStart="6dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="5dp"
             android:background="@drawable/plug_off"
             android:fontFamily="sans-serif-black"
             android:gravity="center"
@@ -43,15 +43,19 @@
             android:text="B"
             android:textSize="17sp" />
 
+        <!-- A fixed width: the time shrinks to fit (any digits, any system font size) instead of pushing the plugs out. -->
         <TextView
             android:id="@+id/time"
             style="@style/WText"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_width="40dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="6dp"
+            android:autoSizeMaxTextSize="13sp"
+            android:autoSizeMinTextSize="7sp"
+            android:autoSizeStepGranularity="1sp"
+            android:autoSizeTextType="uniform"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
-            android:text="--:--"
-            android:textSize="13sp" />
+            android:text="--:--" />
     </LinearLayout>
 </FrameLayout>
