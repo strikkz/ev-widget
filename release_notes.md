@@ -1,2 +1,1 @@
-- Finds the station also by operator (Eldrive) and position, not only by name.
-- When the status cannot be loaded, the app screen shows the exact reason and the stations close by.
+- Reads the station list in smaller parts when the data server answers with an error (HTTP 500), and skips a broken record instead of stopping.
