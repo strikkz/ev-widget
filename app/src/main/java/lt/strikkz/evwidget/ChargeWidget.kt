@@ -87,7 +87,7 @@ class ChargeWidget : AppWidgetProvider() {
         private fun sub(s: Status, long: Boolean): String = when {
             s.loading -> "обновляю…"
             !s.known -> if (s.failed) "нажмите, чтобы повторить" else ""
-            else -> (if (long) "свободно ${s.free} из ${s.plugs.size}" else "${s.free} из ${s.plugs.size}") +
+            else -> "${s.free} из ${s.plugs.size}" +
                 (if (s.failed) " · нет связи" else " · ${time(s)}")
         }
 
@@ -95,9 +95,10 @@ class ChargeWidget : AppWidgetProvider() {
 
         private fun small(ctx: Context, s: Status) = RemoteViews(ctx.packageName, R.layout.widget_small).apply {
             setOnClickPendingIntent(R.id.root, tap(ctx))
+            setInt(R.id.dot, "setColorFilter", color(s))
             if (s.known) {
                 setTextViewText(R.id.count, "${s.free}/${s.plugs.size}")
-                setTextColor(R.id.count, color(s))
+                setTextColor(R.id.count, WHITE)
                 setTextViewText(R.id.word, if (s.loading) "…" else if (s.free > 0) "свободно" else title(s).lowercase())
             } else {
                 setTextViewText(R.id.count, "–")
@@ -126,20 +127,21 @@ class ChargeWidget : AppWidgetProvider() {
         private fun tall(ctx: Context, s: Status) = RemoteViews(ctx.packageName, R.layout.widget_tall).apply {
             setOnClickPendingIntent(R.id.root, tap(ctx))
             setTextViewText(R.id.title, title(s))
-            setTextColor(R.id.title, if (s.known) color(s) else WHITE)
-            setTextViewText(R.id.sub, sub(s, long = false))
-            listOf(Triple(R.id.boxA, R.id.nameA, R.id.stateA) to 0, Triple(R.id.boxB, R.id.nameB, R.id.stateB) to 1).forEach { (ids, i) ->
-                val (box, name, state) = ids
+            setTextViewText(R.id.sub, when {
+                s.loading -> "…"
+                !s.known -> ""
+                s.failed -> "нет связи"
+                else -> time(s)
+            })
+            listOf(R.id.boxA to 0, R.id.boxB to 1).forEach { (id, i) ->
                 val p = s.plugs.getOrNull(i)
-                if (p == null && s.known) { setViewVisibility(box, View.GONE); return@forEach }
-                setViewVisibility(box, View.VISIBLE)
+                if (p == null && s.known) { setViewVisibility(id, View.GONE); return@forEach }
+                setViewVisibility(id, View.VISIBLE)
                 val st = p?.state ?: 3
-                setInt(box, "setBackgroundResource", when (st) { 0 -> R.drawable.box_free; 1 -> R.drawable.box_busy; else -> R.drawable.box_off })
-                val ink = if (st == 0) DARK else WHITE
-                setTextViewText(name, p?.name ?: ('A' + i).toString())
-                setTextColor(name, ink)
-                setTextViewText(state, p?.let { word(it) } ?: "—")
-                setTextColor(state, ink)
+                setTextViewText(id, p?.name ?: ('A' + i).toString())
+                setInt(id, "setBackgroundResource", when (st) { 0 -> R.drawable.box_free; 1 -> R.drawable.box_busy; else -> R.drawable.box_off })
+                setTextColor(id, if (st == 0) DARK else WHITE)
+                setContentDescription(id, "Разъём ${p?.name ?: ""}: ${p?.let { word(it) } ?: "нет данных"}")
             }
         }
     }

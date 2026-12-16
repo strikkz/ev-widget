@@ -1,1 +1,3 @@
-- Reads the live status from the Via Lietuva charging map itself: the station page (location 14416), with the map list as a fallback. The OCPI record of this station is broken, which caused "no connection".
+- 1x2 widget made for narrow cells: status word, update time, and plugs A and B as pills (filled = free, outlined = busy).
+- 1x1 widget: a coloured status dot over the count.
+- 2x1 widget: smaller plug circles so the status word fits.
