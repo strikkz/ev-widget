@@ -1,1 +1,1 @@
-- Reads the station from the Via Lietuva map page of the station (its record in the OCPI feed is broken), with the DATEX II status file as a fallback.
+- Reads the live status from the Via Lietuva charging map itself: the station page (location 14416), with the map list as a fallback. The OCPI record of this station is broken, which caused "no connection".
