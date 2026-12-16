@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import java.text.SimpleDateFormat
@@ -27,7 +26,11 @@ class ChargeWidget : AppWidgetProvider() {
 
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
         StatusWorker.schedule(ctx)
-        ids.forEach { mgr.updateAppWidget(it, views(ctx)) }
+        ids.forEach { mgr.updateAppWidget(it, views(ctx, mgr, it)) }
+    }
+
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, newOptions: android.os.Bundle) {
+        mgr.updateAppWidget(id, views(ctx, mgr, id))
     }
 
     override fun onReceive(ctx: Context, intent: Intent) {
@@ -46,19 +49,30 @@ class ChargeWidget : AppWidgetProvider() {
         fun updateAll(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx)
             val ids = mgr.getAppWidgetIds(ComponentName(ctx, ChargeWidget::class.java))
-            ids.forEach { mgr.updateAppWidget(it, views(ctx)) }
+            ids.forEach { mgr.updateAppWidget(it, views(ctx, mgr, it)) }
         }
 
-        /** One set of layouts; the launcher picks the one that fits the widget's size. */
-        fun views(ctx: Context): RemoteViews {
+        /**
+         * The layout for the widget's shape. Launchers report cell sizes differently (ColorOS gives tall 1x1 cells),
+         * so the shape is told by the ratio of width to height in portrait, not by fixed sizes.
+         */
+        fun views(ctx: Context, mgr: AppWidgetManager, id: Int): RemoteViews {
             val s = Station.load(ctx)
-            return RemoteViews(
-                mapOf(
-                    SizeF(40f, 40f) to small(ctx, s),
-                    SizeF(170f, 40f) to wide(ctx, s),   // 2 cells wide
-                    SizeF(40f, 170f) to tall(ctx, s),   // 2 cells high
-                )
-            )
+            val o = mgr.getAppWidgetOptions(id)
+            val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toFloat()
+            val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toFloat()
+            val shape = when {
+                w <= 0f || h <= 0f -> "1x1"
+                w > h * 1.25f -> "2x1"
+                h > w * 1.8f -> "1x2"
+                else -> "1x1"
+            }
+            Station.prefs(ctx).edit().putString("size_$id", "$shape (${w.toInt()}×${h.toInt()} dp)").apply()
+            return when (shape) {
+                "2x1" -> wide(ctx, s)
+                "1x2" -> tall(ctx, s)
+                else -> small(ctx, s)
+            }
         }
 
         private fun tap(ctx: Context): PendingIntent {

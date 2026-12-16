@@ -1,3 +1,2 @@
-- 1x1 widget: a glass tile the size of an app icon with plugs A and B and the update time only.
-- 2x1 widget: a slim glass pill in line with the app icons.
-- The 1x2 layout is used only when the widget is 2 cells high.
+- The widget layout now follows the widget shape (width to height ratio), so 2x1 and 1x2 widgets switch to their own layouts on launchers with tall cells, such as ColorOS.
+- The app screen shows which layout each widget uses and its size.
