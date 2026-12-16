@@ -131,11 +131,13 @@ class ChargeWidget : AppWidgetProvider() {
 
         private fun wide(ctx: Context, s: Status) = RemoteViews(ctx.packageName, R.layout.widget_wide).apply {
             setOnClickPendingIntent(R.id.root, tap(ctx))
-            setTextViewText(R.id.title, title(s))
-            setInt(R.id.dot, "setColorFilter", color(s))
-            setTextViewText(R.id.sub, sub(s, long = true))
             plug(R.id.plugA, s.plugs.getOrNull(0), 0, s.known)
             plug(R.id.plugB, s.plugs.getOrNull(1), 1, s.known)
+            setTextViewText(R.id.time, when {
+                s.loading -> "…"
+                !s.known || s.failed -> "нет связи"
+                else -> time(s)
+            })
         }
 
         private fun tall(ctx: Context, s: Status) = RemoteViews(ctx.packageName, R.layout.widget_tall).apply {

@@ -1,2 +1,1 @@
-- The widget layout now follows the widget shape (width to height ratio), so 2x1 and 1x2 widgets switch to their own layouts on launchers with tall cells, such as ColorOS.
-- The app screen shows which layout each widget uses and its size.
+- 2x1 widget: large plugs A and B and the update time, like the 1x1 widget.
