@@ -1,0 +1,1 @@
+- In-app updates: the app checks this Releases page and installs new versions itself (Version section at the bottom of the app screen).

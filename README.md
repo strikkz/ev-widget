@@ -1,9 +1,10 @@
-# Зарядка у VILNIUS TECH
+# Zaryadka — EV charger widget (VILNIUS TECH)
 
-Android-приложение с виджетом для рабочего стола: свободна ли сейчас зарядная станция Eldrive у центрального корпуса VILNIUS TECH (Saulėtekio al. 15, разъёмы A и B).
+An Android app with a home screen widget that shows whether the Eldrive EV charging station by the VILNIUS TECH central building (Saulėtekio al. 15, plugs A and B) is free right now.
 
-- Виджет 1×1, 2×1 и 1×2, полупрозрачный «стеклянный» фон.
-- Нажатие обновляет сразу, само обновление — примерно раз в 15 минут.
-- Данные: открытые данные Via Lietuva (OCPI 2.3.0, CC BY 4.0), https://ev.vialietuva.lt/en/data-provision
+- Widget sizes 1×1, 2×1 and 1×2, with a see-through "glass" background.
+- Tap the widget to refresh; it also refreshes on its own about every 15 minutes.
+- In-app updates from the Releases page of this repository.
+- Data: Lithuanian open EV charging data by Via Lietuva (OCPI 2.3.0, CC BY 4.0), https://ev.vialietuva.lt/en/data-provision
 
-APK собирается автоматически (GitHub Actions) и лежит на странице Releases.
+The APK is built automatically by GitHub Actions on every push to `main` and published on the Releases page.

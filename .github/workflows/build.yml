@@ -39,6 +39,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.${{ github.run_number }}
-          name: Зарядка 1.${{ github.run_number }}
+          name: Zaryadka 1.${{ github.run_number }}
           files: Zaryadka-*.apk
+          body_path: release_notes.md
           make_latest: true

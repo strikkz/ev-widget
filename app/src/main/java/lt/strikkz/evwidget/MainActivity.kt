@@ -11,6 +11,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -69,10 +70,46 @@ class MainActivity : Activity() {
                 setPadding(0, dp(24), 0, 0)
                 gravity = Gravity.START
             })
+            // App updates from GitHub
+            addView(text(14f, alpha = 0.8f).apply { text = "Версия " + Updater.installedName(context); setPadding(0, dp(28), 0, 0) })
+            updateInfo = text(13f, alpha = 0.75f)
+            addView(updateInfo)
+            updateButton = button("Проверить обновления") {
+                if (Updater.available != null) Updater.downloadAndInstall(this@MainActivity) else Updater.check(this@MainActivity)
+            }
+            addView(updateButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) })
         }
-        setContentView(root)
+        setContentView(ScrollView(this).apply { isFillViewport = true; addView(root) })
         StatusWorker.schedule(this)
         StatusWorker.now(this)
+        Updater.onChange = { showUpdate() }
+        Updater.check(this, force = false)
+        showUpdate()
+    }
+
+    private lateinit var updateInfo: TextView
+    private lateinit var updateButton: Button
+
+    private fun showUpdate() {
+        val u = Updater.available
+        val p = Updater.progress
+        updateButton.text = when {
+            p != null -> "Скачиваю… ${(p * 100).toInt()}%"
+            u != null -> "Обновить до ${u.name}"
+            Updater.checking -> "Проверяю…"
+            else -> "Проверить обновления"
+        }
+        updateInfo.text = when {
+            u != null -> "Есть новая версия.\n" + u.notes.take(600)
+            Updater.failed -> "Не удалось проверить или скачать. Попробуйте ещё раз."
+            Updater.checked -> "Установлена последняя версия."
+            else -> ""
+        }
+    }
+
+    override fun onDestroy() {
+        Updater.onChange = null
+        super.onDestroy()
     }
 
     override fun onStart() {
