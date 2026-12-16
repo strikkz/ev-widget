@@ -146,7 +146,8 @@ class MainActivity : Activity() {
         val error = p.getString("error", null)
         // Which layout each widget on the screen uses, and the size the launcher gives it
         val ids = AppWidgetManager.getInstance(this).getAppWidgetIds(ComponentName(this, ChargeWidget::class.java))
-        val sizes = ids.mapNotNull { p.getString("size_$it", null) }
+        val sizes = ArrayList<String>()
+        for (id in ids) { val v = p.getString("size_" + id, null); if (v != null) sizes.add(v) }
         if (sizes.isNotEmpty()) time.text = time.text.toString() + "\nВиджеты: " + sizes.joinToString(", ")
         if (s.failed && !s.loading && error != null) {
             time.text = (if (time.text.isNotEmpty()) time.text.toString() + "\n\n" else "") + "Причина: " + error
