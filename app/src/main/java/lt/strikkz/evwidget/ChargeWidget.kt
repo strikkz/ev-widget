@@ -55,8 +55,8 @@ class ChargeWidget : AppWidgetProvider() {
             return RemoteViews(
                 mapOf(
                     SizeF(40f, 40f) to small(ctx, s),
-                    SizeF(110f, 40f) to wide(ctx, s),
-                    SizeF(40f, 110f) to tall(ctx, s),
+                    SizeF(170f, 40f) to wide(ctx, s),   // 2 cells wide
+                    SizeF(40f, 170f) to tall(ctx, s),   // 2 cells high
                 )
             )
         }
@@ -93,18 +93,26 @@ class ChargeWidget : AppWidgetProvider() {
 
         private fun word(p: Plug) = when (p.state) { 0 -> "свободен"; 1 -> "занят"; 2 -> "сломан"; else -> "?" }
 
+        /** A plug as a round key: filled green when free, outlined red when busy, grey when unknown or broken. */
+        private fun RemoteViews.plug(id: Int, p: Plug?, i: Int, known: Boolean) {
+            if (p == null && known) { setViewVisibility(id, View.GONE); return }
+            setViewVisibility(id, View.VISIBLE)
+            val st = p?.state ?: 3
+            setTextViewText(id, p?.name ?: ('A' + i).toString())
+            setInt(id, "setBackgroundResource", when (st) { 0 -> R.drawable.plug_free; 1 -> R.drawable.plug_busy; else -> R.drawable.plug_off })
+            setTextColor(id, if (st == 0) DARK else WHITE)
+            setContentDescription(id, "Разъём ${p?.name ?: ""}: ${p?.let { word(it) } ?: "нет данных"}")
+        }
+
         private fun small(ctx: Context, s: Status) = RemoteViews(ctx.packageName, R.layout.widget_small).apply {
             setOnClickPendingIntent(R.id.root, tap(ctx))
-            setInt(R.id.dot, "setColorFilter", color(s))
-            if (s.known) {
-                setTextViewText(R.id.count, "${s.free}/${s.plugs.size}")
-                setTextColor(R.id.count, WHITE)
-                setTextViewText(R.id.word, if (s.loading) "…" else if (s.free > 0) "свободно" else title(s).lowercase())
-            } else {
-                setTextViewText(R.id.count, "–")
-                setTextColor(R.id.count, WHITE)
-                setTextViewText(R.id.word, if (s.loading) "…" else title(s).lowercase())
-            }
+            plug(R.id.plugA, s.plugs.getOrNull(0), 0, s.known)
+            plug(R.id.plugB, s.plugs.getOrNull(1), 1, s.known)
+            setTextViewText(R.id.time, when {
+                s.loading -> "…"
+                !s.known || s.failed -> "нет связи"
+                else -> time(s)
+            })
         }
 
         private fun wide(ctx: Context, s: Status) = RemoteViews(ctx.packageName, R.layout.widget_wide).apply {
@@ -112,16 +120,8 @@ class ChargeWidget : AppWidgetProvider() {
             setTextViewText(R.id.title, title(s))
             setInt(R.id.dot, "setColorFilter", color(s))
             setTextViewText(R.id.sub, sub(s, long = true))
-            listOf(R.id.plugA to 0, R.id.plugB to 1).forEach { (id, i) ->
-                val p = s.plugs.getOrNull(i)
-                if (p == null && s.known) { setViewVisibility(id, View.GONE); return@forEach }
-                setViewVisibility(id, View.VISIBLE)
-                setTextViewText(id, p?.name ?: ('A' + i).toString())
-                val st = p?.state ?: 3
-                setInt(id, "setBackgroundResource", when (st) { 0 -> R.drawable.plug_free; 1 -> R.drawable.plug_busy; else -> R.drawable.plug_off })
-                setTextColor(id, if (st == 0) DARK else WHITE)
-                setContentDescription(id, "Разъём ${p?.name ?: ""}: ${p?.let { word(it) } ?: "нет данных"}")
-            }
+            plug(R.id.plugA, s.plugs.getOrNull(0), 0, s.known)
+            plug(R.id.plugB, s.plugs.getOrNull(1), 1, s.known)
         }
 
         private fun tall(ctx: Context, s: Status) = RemoteViews(ctx.packageName, R.layout.widget_tall).apply {

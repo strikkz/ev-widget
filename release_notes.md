@@ -1,3 +1,3 @@
-- 1x2 widget made for narrow cells: status word, update time, and plugs A and B as pills (filled = free, outlined = busy).
-- 1x1 widget: a coloured status dot over the count.
-- 2x1 widget: smaller plug circles so the status word fits.
+- 1x1 widget: a glass tile the size of an app icon with plugs A and B and the update time only.
+- 2x1 widget: a slim glass pill in line with the app icons.
+- The 1x2 layout is used only when the widget is 2 cells high.
