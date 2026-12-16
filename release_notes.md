@@ -1,1 +1,1 @@
-- Reads the station list in smaller parts when the data server answers with an error (HTTP 500), and skips a broken record instead of stopping.
+- Reads the station from the Via Lietuva map page of the station (its record in the OCPI feed is broken), with the DATEX II status file as a fallback.

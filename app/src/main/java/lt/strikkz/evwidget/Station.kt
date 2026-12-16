@@ -1,8 +1,7 @@
 package lt.strikkz.evwidget
 
 import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -16,145 +15,129 @@ data class Status(val plugs: List<Plug>, val at: Long, val failed: Boolean, val 
 }
 
 /**
- * Live status from the Lithuanian open EV data (Via Lietuva, OCPI 2.3.0, CC BY 4.0).
- * The feed has no lookup by id, so the station is found once by name and its place in the list is kept.
+ * Live status from Via Lietuva, the Lithuanian national access point for EV charging data (CC BY 4.0).
+ *
+ * The station: Eldrive Lithuania "VILNIUS TECH Centriniai Rūmai", Saulėtekio al. 15, plugs ELD-E-T416-A and -B.
+ * Its record in the OCPI feed is broken (the server answers HTTP 500), so the app reads:
+ *  1. once: the DATEX II table publication, to learn the station's site number (EGI-S-<n>);
+ *  2. each time: the station's own page on the Via Lietuva map, /en/info/<n> (a small page with each plug's status);
+ *     if that page does not hold the plugs, the DATEX II status publication for that site.
  */
 object Station {
-    private const val BASE = "https://ev.vialietuva.lt/ocpi/2.3.0/locations"
-    private const val PAGE = 100
+    private const val HOST = "https://ev.vialietuva.lt"
+    private const val TABLE = "$HOST/publicdata/EnergyInfrastructureTablePublication?format=xml"
+    private const val STATUS = "$HOST/publicdata/EnergyInfrastructureStatusPublication?format=xml"
+    private const val EVSE = "ELD-E-T416-"          // + A, B
+    private val PLUGS = listOf("A", "B")
     private const val PREFS = "station"
 
-    // The station on the map (by the VILNIUS TECH central building, Saulėtekio al.)
-    private const val LAT = 54.7226
-    private const val LON = 25.3362
+    class HttpError(val code: Int, what: String) : Exception("сервер ответил HTTP $code ($what)")
 
-    private fun lat(o: JSONObject) = o.optJSONObject("coordinates")?.optString("latitude")?.toDoubleOrNull()
-    private fun lon(o: JSONObject) = o.optJSONObject("coordinates")?.optString("longitude")?.toDoubleOrNull()
-
-    /** Metres from the station's place on the map. */
-    private fun distance(o: JSONObject): Double {
-        val la = lat(o) ?: return Double.MAX_VALUE
-        val lo = lon(o) ?: return Double.MAX_VALUE
-        val dy = (la - LAT) * 111_320.0
-        val dx = (lo - LON) * 111_320.0 * Math.cos(Math.toRadians(LAT))
-        return Math.sqrt(dx * dx + dy * dy)
-    }
-
-    private fun isMine(o: JSONObject): Boolean {
-        val name = o.optString("name") + " " + o.optString("address")
-        val byName = Regex("VILNIUS\\s*TECH", RegexOption.IGNORE_CASE).containsMatchIn(name) &&
-            (name.contains("Centrin", ignoreCase = true) || name.contains("Saulėtekio al. 15", ignoreCase = true) || name.contains("Saulėtekio alėja 15", ignoreCase = true))
-        val byOperator = o.optJSONObject("operator")?.optString("name")?.contains("Eldrive", ignoreCase = true) == true && distance(o) < 400
-        return byName || byOperator
-    }
-
-    private fun stateOf(s: String) = when (s) {
-        "AVAILABLE" -> 0
-        "CHARGING", "BLOCKED", "RESERVED" -> 1
-        "OUTOFORDER", "INOPERATIVE" -> 2
-        else -> 3
-    }
-
-    private fun plugsOf(o: JSONObject): List<Plug> {
-        val evses = o.optJSONArray("evses") ?: return emptyList()
-        val out = mutableListOf<Plug>()
-        for (i in 0 until evses.length()) {
-            val e = evses.getJSONObject(i)
-            val status = e.optString("status")
-            if (status == "REMOVED") continue
-            val ref = e.optString("physical_reference").ifBlank { e.optString("evse_id").split('*', '-').last() }
-            out += Plug(ref.ifBlank { ('A' + i).toString() }.take(3), stateOf(status))
-        }
-        return out.sortedBy { it.name }
-    }
-
-    class HttpError(val code: Int, offset: Int, limit: Int) : Exception("сервер ответил HTTP $code (offset $offset, limit $limit)")
-
-    private var serverErrors = 0
-
-    private fun page(offset: Int, limit: Int): List<JSONObject> {
-        val c = URL("$BASE?offset=$offset&limit=$limit").openConnection() as HttpURLConnection
+    private fun open(url: String, what: String): HttpURLConnection {
+        val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 15_000
-        c.readTimeout = 40_000
-        c.setRequestProperty("Accept", "*/*")
+        c.readTimeout = 60_000
         c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15) ChargeSpot/1.0")
+        c.setRequestProperty("Accept-Language", "en")
+        if (c.responseCode != 200) { c.disconnect(); throw HttpError(c.responseCode, what) }
+        return c
+    }
+
+    private fun text(url: String, what: String): String {
+        val c = open(url, what)
+        try { return c.inputStream.bufferedReader().use { it.readText() } } finally { c.disconnect() }
+    }
+
+    /**
+     * Reads a large file piece by piece and hands [look] a window of text (the piece plus the end of the last one),
+     * so nothing large is kept in memory. [look] returns a result to stop early.
+     */
+    private fun <T> scan(input: InputStream, look: (String) -> T?): T? {
+        val reader = input.bufferedReader()
+        val buf = CharArray(64 * 1024)
+        var tail = ""
+        while (true) {
+            val n = reader.read(buf)
+            if (n < 0) return null
+            val window = tail + String(buf, 0, n)
+            look(window)?.let { return it }
+            tail = window.takeLast(4000)
+        }
+    }
+
+    /** The site number (n of EGI-S-n) of the station, from the table publication. */
+    private fun findSite(): Int {
+        val c = open(TABLE, "список станций")
         try {
-            if (c.responseCode != 200) throw HttpError(c.responseCode, offset, limit)
-            val text = c.inputStream.bufferedReader().use { it.readText() }
-            val arr = JSONObject(text).optJSONArray("data") ?: throw Exception("в ответе нет данных")
-            return (0 until arr.length()).map { arr.getJSONObject(it) }
+            val siteId = Regex("""id="EGI-S-(\d+)"""")
+            var last = -1   // the last site that began, also in an earlier window
+            return scan(c.inputStream) { w ->
+                val at = listOf(EVSE, "VILNIUS TECH Centriniai").map { w.indexOf(it) }.filter { it >= 0 }.minOrNull()
+                siteId.findAll(w.substring(0, at ?: w.length)).lastOrNull()?.let { last = it.groupValues[1].toInt() }
+                if (at != null && last >= 0) last else null
+            } ?: throw Exception("станции нет в данных Via Lietuva")
         } finally {
             c.disconnect()
         }
     }
 
-    /**
-     * A part of the list that survives a broken record: the server answers HTTP 500 for a page that holds one,
-     * so such a page is read again in smaller parts, and a single broken record is skipped.
-     * Returns the stations and whether the list ended here.
-     */
-    private fun part(offset: Int, limit: Int): Triple<List<JSONObject>, Int, Boolean> {
+    private fun stateOf(word: String) = when (word.lowercase()) {
+        "available", "laisva" -> 0
+        "charging", "occupied", "blocked", "reserved", "užimta", "kraunama", "rezervuota" -> 1
+        "out of order", "outoforder", "inoperative", "neveikia" -> 2
+        else -> 3
+    }
+
+    private val WORDS = Regex("""\b(Available|Charging|Occupied|Blocked|Reserved|Out of order|Inoperative|Unknown|Laisva|Užimta|Kraunama|Rezervuota|Neveikia|Nežinoma)\b""", RegexOption.IGNORE_CASE)
+
+    /** The plugs from the station's page on the map; null if the page does not hold them. */
+    private fun fromPage(site: Int): List<Plug>? {
+        val html = text("$HOST/en/info/$site", "страница станции")
+        val plugs = PLUGS.map { p ->
+            val at = html.indexOf(EVSE + p)
+            if (at < 0) return null
+            val word = WORDS.find(html.substring(at, minOf(html.length, at + 1500)))?.value ?: return null
+            Plug(p, stateOf(word))
+        }
+        return plugs
+    }
+
+    /** The plugs from the DATEX II status publication (the large file), for the site. */
+    private fun fromStatus(site: Int): List<Plug> {
+        val c = open(STATUS, "статусы станций")
         try {
-            val list = page(offset, limit)
-            return Triple(list, offset + list.size, list.isEmpty())   // an empty page: the list has ended
-        } catch (e: HttpError) {
-            if (e.code < 500) throw e
-            if (++serverErrors > 40) throw e   // the server itself is down
-            if (limit == 1) return Triple(emptyList(), offset + 1, false)   // a broken record: skip it
-            val step = if (limit > 10) 10 else 1
-            val out = mutableListOf<JSONObject>()
-            var o = offset
-            while (o < offset + limit) {
-                val (list, next, end) = part(o, minOf(step, offset + limit - o))
-                out += list
-                if (end) return Triple(out, next, true)
-                o = next
-            }
-            return Triple(out, o, false)
+            val block = scan(c.inputStream) { w ->
+                val start = w.indexOf("id=\"EGI-S-$site\"")
+                if (start < 0) return@scan null
+                val end = w.indexOf("</egi:energyInfrastructureSiteStatus>", start)
+                if (end < 0) null else w.substring(start, end)
+            } ?: throw Exception("нет статуса станции в данных")
+            val states = Regex("""connectorIndex="(\d+)"[^>]*>\s*<egi:status>([^<]+)<""").findAll(block)
+                .map { it.groupValues[1].toInt() to it.groupValues[2] }
+                .filter { it.second != "REMOVED" }
+                .sortedBy { it.first }.toList()
+            if (states.isEmpty()) throw Exception("нет статуса станции в данных")
+            return states.take(PLUGS.size).mapIndexed { i, s -> Plug(PLUGS[i], stateOf(s.second)) }
+        } finally {
+            c.disconnect()
         }
     }
 
     /** Fetches the plugs now. Runs on a background thread. */
     fun fetch(ctx: Context): List<Plug> {
-        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        serverErrors = 0
-        val hint = prefs.getInt("offset", -1)
-        if (hint >= 0) {   // the known place, with room for some new stations before it
-            val from = maxOf(0, hint - 30)
-            val (list, _, _) = part(from, 80)
-            list.indexOfFirst { isMine(it) }.takeIf { it >= 0 }?.let { i ->
-                prefs.edit().putInt("offset", from + i).apply()
-                return plugsOf(list[i])
-            }
+        val prefs = prefs(ctx)
+        var site = prefs.getInt("site", -1)
+        if (site < 0) {
+            site = findSite()
+            prefs.edit().putInt("site", site).apply()
         }
-        var offset = 0
-        var seen = 0
-        val near = mutableListOf<Pair<Double, String>>()   // stations close by, to show when ours is not found
-        repeat(200) {   // walk the whole list once
-            val (list, next, end) = part(offset, PAGE)
-            list.indexOfFirst { isMine(it) }.takeIf { it >= 0 }?.let { i ->
-                prefs.edit().putInt("offset", offset + i).remove("near").apply()
-                return plugsOf(list[i])
-            }
-            for (o in list) {
-                val d = distance(o)
-                if (d < 1500) near += d to (o.optString("name") + " (" + (o.optJSONObject("operator")?.optString("name") ?: "?") + ")")
-            }
-            seen += list.size
-            if (end) {
-                val names = near.sortedBy { it.first }.take(6).joinToString("\n") { "• ${it.second} — ${it.first.toInt()} м" }
-                prefs.edit().putString("near", names).apply()
-                throw Exception("станции нет в данных Via Lietuva (просмотрено $seen станций)")
-            }
-            offset = next
-        }
-        throw Exception("станция не найдена")
+        return runCatching { fromPage(site) }.getOrNull() ?: fromStatus(site)
     }
 
     // ---- saved status, shared by the widget and the app ----
 
     fun save(ctx: Context, plugs: List<Plug>?, failed: Boolean) {
-        val e = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        val e = prefs(ctx).edit()
         if (plugs != null) {
             e.putString("plugs", plugs.joinToString(",") { "${it.name}:${it.state}" })
             e.putLong("at", System.currentTimeMillis())
@@ -163,11 +146,11 @@ object Station {
     }
 
     fun setLoading(ctx: Context, loading: Boolean) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("loading", loading).apply()
+        prefs(ctx).edit().putBoolean("loading", loading).apply()
     }
 
     fun load(ctx: Context): Status {
-        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = prefs(ctx)
         val plugs = p.getString("plugs", "").orEmpty().split(',').filter { it.contains(':') }.map {
             val (n, s) = it.split(':')
             Plug(n, s.toIntOrNull() ?: 3)
