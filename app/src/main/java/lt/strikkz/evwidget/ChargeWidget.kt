@@ -21,7 +21,9 @@ class ChargeWidget : AppWidgetProvider() {
         StatusWorker.now(ctx)
     }
 
-    override fun onDisabled(ctx: Context) = StatusWorker.cancel(ctx)
+    override fun onDisabled(ctx: Context) {
+        StatusWorker.cancel(ctx)
+    }
 
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
         StatusWorker.schedule(ctx)
