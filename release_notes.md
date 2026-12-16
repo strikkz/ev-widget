@@ -1,1 +1,2 @@
-- New name: ChargeSpot (was "Zaryadka").
+- Finds the station also by operator (Eldrive) and position, not only by name.
+- When the status cannot be loaded, the app screen shows the exact reason and the stations close by.

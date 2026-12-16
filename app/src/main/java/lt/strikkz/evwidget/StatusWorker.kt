@@ -20,7 +20,9 @@ class StatusWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
 
     override suspend fun doWork(): Result {
         val ctx = applicationContext
-        val plugs = withContext(Dispatchers.IO) { runCatching { Station.fetch(ctx) }.getOrNull() }
+        val result = withContext(Dispatchers.IO) { runCatching { Station.fetch(ctx) } }
+        val plugs = result.getOrNull()
+        Station.prefs(ctx).edit().putString("error", result.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }).apply()
         Station.save(ctx, plugs, failed = plugs == null)
         ChargeWidget.updateAll(ctx)
         return Result.success()

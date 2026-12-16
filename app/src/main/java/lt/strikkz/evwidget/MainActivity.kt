@@ -141,5 +141,13 @@ class MainActivity : Activity() {
             s.at > 0 -> "обновлено в " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(s.at)) + if (s.failed) " · сейчас нет связи" else ""
             else -> ""
         }
+        // When it fails: the exact reason, and the stations close by (so the right one can be picked)
+        val p = Station.prefs(this)
+        val error = p.getString("error", null)
+        val near = p.getString("near", null)
+        if (s.failed && !s.loading && error != null) {
+            time.text = (if (time.text.isNotEmpty()) time.text.toString() + "\n\n" else "") + "Причина: " + error +
+                (if (!near.isNullOrBlank()) "\n\nСтанции рядом в данных:\n$near" else "")
+        }
     }
 }
